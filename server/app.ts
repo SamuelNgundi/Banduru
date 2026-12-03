@@ -1,4 +1,9 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import multer from 'multer';
 import { z } from 'zod';
 import {
   clearAdminSession,
@@ -21,6 +26,9 @@ import {
 
 export const app = express();
 app.use(express.json({ limit: '64kb' }));
+const uploadsDirectory = fileURLToPath(new URL('../uploads/', import.meta.url));
+const productUploadsDirectory = join(uploadsDirectory, 'products');
+app.use('/uploads', express.static(uploadsDirectory, { dotfiles: 'deny', index: false }));
 app.use('/api/auth', accountRouter);
 app.use('/api/account', accountDataRouter);
 
@@ -51,9 +59,189 @@ function validationErrors(error: z.ZodError) {
   return fieldErrors;
 }
 
+const MAX_PRODUCT_IMAGES = 8;
+const MAX_PRODUCT_IMAGE_SIZE = 5 * 1024 * 1024;
+const productImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: MAX_PRODUCT_IMAGE_SIZE,
+    files: MAX_PRODUCT_IMAGES,
+    fields: 2,
+    fieldSize: 64 * 1024,
+  },
+});
+
+function parseProductMultipart(req: Request, res: Response, next: NextFunction) {
+  if (!req.is('multipart/form-data')) {
+    next();
+    return;
+  }
+  productImageUpload.array('images', MAX_PRODUCT_IMAGES)(req, res, (error: unknown) => {
+    if (!error) {
+      next();
+      return;
+    }
+    if (error instanceof multer.MulterError) {
+      const tooLarge = error.code === 'LIMIT_FILE_SIZE';
+      errorResponse(
+        res,
+        tooLarge ? 413 : 422,
+        tooLarge ? 'PRODUCT_IMAGE_TOO_LARGE' : 'PRODUCT_IMAGE_UPLOAD_INVALID',
+        tooLarge
+          ? 'Each product image must be 5 MB or smaller.'
+          : `Upload no more than ${MAX_PRODUCT_IMAGES} images at a time.`,
+      );
+      return;
+    }
+    next(error);
+  });
+}
+
+const productImageUrlSchema = z.string().trim().min(1).max(1000)
+  .refine(
+    (value) => /^https?:\/\/\S+$/i.test(value)
+      || /^\/uploads\/products\/[a-f0-9-]{36}\.(?:jpg|png|webp|gif)$/i.test(value),
+    'Use an HTTP(S) image link or upload an image file.',
+  );
+const productImageManifestSchema = z.array(z.discriminatedUnion('type', [
+  z.object({ type: z.literal('url'), url: productImageUrlSchema }),
+  z.object({ type: z.literal('upload') }),
+])).max(MAX_PRODUCT_IMAGES, `A product can have up to ${MAX_PRODUCT_IMAGES} images.`);
+
+interface PendingProductImage {
+  path: string;
+  buffer: Buffer;
+}
+
+interface PreparedProduct {
+  product: z.infer<typeof productSchema>;
+  pendingImages: PendingProductImage[];
+}
+
+function getUploadedImageExtension(file: Express.Multer.File): string | null {
+  const { buffer, mimetype } = file;
+  if (mimetype === 'image/jpeg' && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'jpg';
+  }
+  if (mimetype === 'image/png' && buffer.subarray(0, 8).equals(
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  )) {
+    return 'png';
+  }
+  if (
+    mimetype === 'image/webp'
+    && buffer.toString('ascii', 0, 4) === 'RIFF'
+    && buffer.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  if (
+    mimetype === 'image/gif'
+    && (buffer.toString('ascii', 0, 6) === 'GIF87a' || buffer.toString('ascii', 0, 6) === 'GIF89a')
+  ) {
+    return 'gif';
+  }
+  return null;
+}
+
+function parseProductSubmission(req: Request, res: Response): PreparedProduct | null {
+  let rawProduct: unknown = req.body;
+  const pendingImages: PendingProductImage[] = [];
+
+  if (req.is('multipart/form-data')) {
+    if (typeof req.body.product !== 'string' || typeof req.body.imageManifest !== 'string') {
+      errorResponse(res, 422, 'VALIDATION_FAILED', 'Product details and an image list are required.');
+      return null;
+    }
+
+    let submittedProduct: unknown;
+    let submittedManifest: unknown;
+    try {
+      submittedProduct = JSON.parse(req.body.product);
+      submittedManifest = JSON.parse(req.body.imageManifest);
+    } catch {
+      errorResponse(res, 422, 'VALIDATION_FAILED', 'Product details or image list are not valid JSON.');
+      return null;
+    }
+    if (!submittedProduct || typeof submittedProduct !== 'object' || Array.isArray(submittedProduct)) {
+      errorResponse(res, 422, 'VALIDATION_FAILED', 'Product details must be an object.');
+      return null;
+    }
+
+    const manifest = productImageManifestSchema.safeParse(submittedManifest);
+    if (!manifest.success) {
+      errorResponse(res, 422, 'VALIDATION_FAILED', 'Check the product image links.', {
+        fieldErrors: validationErrors(manifest.error),
+      });
+      return null;
+    }
+
+    const uploadedFiles = Array.isArray(req.files) ? req.files : [];
+    const expectedUploads = manifest.data.filter((image) => image.type === 'upload').length;
+    if (expectedUploads !== uploadedFiles.length) {
+      errorResponse(res, 422, 'PRODUCT_IMAGE_UPLOAD_INVALID', 'The selected product images could not be matched.');
+      return null;
+    }
+
+    let fileIndex = 0;
+    const imageUrls = manifest.data.map((image) => {
+      if (image.type === 'url') return image.url;
+      const file = uploadedFiles[fileIndex];
+      fileIndex += 1;
+      const extension = getUploadedImageExtension(file);
+      if (!extension) return null;
+      const filename = `${randomUUID()}.${extension}`;
+      pendingImages.push({
+        path: join(productUploadsDirectory, filename),
+        buffer: file.buffer,
+      });
+      return `/uploads/products/${filename}`;
+    });
+    if (imageUrls.some((url) => url === null)) {
+      errorResponse(res, 422, 'PRODUCT_IMAGE_TYPE_INVALID', 'Use valid JPEG, PNG, WebP or GIF image files.');
+      return null;
+    }
+    rawProduct = { ...submittedProduct, imageUrls };
+  }
+
+  const parsed = productSchema.safeParse(rawProduct);
+  if (!parsed.success) {
+    errorResponse(res, 422, 'VALIDATION_FAILED', 'Check the highlighted product fields.', {
+      fieldErrors: validationErrors(parsed.error),
+    });
+    return null;
+  }
+  return { product: parsed.data, pendingImages };
+}
+
+async function removePendingProductImages(images: PendingProductImage[]) {
+  await Promise.all(images.map(async ({ path }) => {
+    try {
+      await unlink(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }));
+}
+
+async function persistPendingProductImages(images: PendingProductImage[]) {
+  if (images.length === 0) return;
+  await mkdir(productUploadsDirectory, { recursive: true });
+  const saved: PendingProductImage[] = [];
+  try {
+    for (const image of images) {
+      await writeFile(image.path, image.buffer, { flag: 'wx' });
+      saved.push(image);
+    }
+  } catch (error) {
+    await removePendingProductImages(saved);
+    throw error;
+  }
+}
+
 const eventColumns = `
   e.id, e.slug, e.title, e.tagline, e.description, e.venue, e.city, e.timezone,
-  e.starts_at, e.ends_at, e.hero_image_url, e.accent, e.status,
+  e.starts_at, e.ends_at, e.hero_image_url, e.image_urls, e.accent, e.status,
   coalesce(
     json_agg(json_build_object(
       'id', t.id, 'event_id', t.event_id, 'name', t.name,
@@ -65,7 +253,7 @@ const eventColumns = `
 `;
 const productColumns = `
   id, slug, name, category, description, price_cents as "priceCents",
-  stock_quantity as "stockQuantity", image_url as "imageUrl", status
+  stock_quantity as "stockQuantity", image_urls as "imageUrls", status
 `;
 
 app.get('/api/health', route(async (_req, res) => {
@@ -519,8 +707,7 @@ const productSchema = z.object({
   description: z.string().trim().max(4000).default(''),
   priceCents: z.number().int().min(0).max(9_999_999),
   stockQuantity: z.number().int().min(0).max(100_000),
-  imageUrl: z.string().trim().max(1000).default('')
-    .refine((value) => value === '' || /^https?:\/\/\S+$/i.test(value), 'Use a valid HTTP or HTTPS image URL.'),
+  imageUrls: z.array(productImageUrlSchema).max(MAX_PRODUCT_IMAGES).default([]),
   status: z.enum(['draft', 'published']),
 });
 
@@ -549,28 +736,25 @@ app.get('/api/admin/products', requireAdminSession, route(async (_req, res) => {
   res.json({ products: rows });
 }));
 
-app.post('/api/admin/products', requireAdminSession, route(async (req, res) => {
-  const parsed = productSchema.safeParse(req.body);
-  if (!parsed.success) {
-    errorResponse(res, 422, 'VALIDATION_FAILED', 'Check the highlighted product fields.', {
-      fieldErrors: validationErrors(parsed.error),
-    });
-    return;
-  }
-  const product = parsed.data;
+app.post('/api/admin/products', requireAdminSession, parseProductMultipart, route(async (req, res) => {
+  const prepared = parseProductSubmission(req, res);
+  if (!prepared) return;
+  const { product, pendingImages } = prepared;
+  await persistPendingProductImages(pendingImages);
   try {
     const { rows } = await pool.query(
       `insert into public.products
-       (slug, name, category, description, price_cents, stock_quantity, image_url, status)
-       values ($1,$2,$3,$4,$5,$6,$7,$8)
+       (slug, name, category, description, price_cents, stock_quantity, image_url, image_urls, status)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
        returning ${productColumns}`,
       [
         product.slug, product.name, product.category, product.description, product.priceCents,
-        product.stockQuantity, product.imageUrl, product.status,
+        product.stockQuantity, product.imageUrls[0] ?? '', product.imageUrls, product.status,
       ],
     );
     res.status(201).json({ product: rows[0] });
   } catch (error) {
+    await removePendingProductImages(pendingImages);
     if ((error as { code?: string }).code === '23505') {
       errorResponse(res, 409, 'PRODUCT_SLUG_TAKEN', 'That slug is already used by another product.', {
         fieldErrors: { slug: 'Already taken.' },
@@ -581,34 +765,36 @@ app.post('/api/admin/products', requireAdminSession, route(async (req, res) => {
   }
 }));
 
-app.patch('/api/admin/products/:id', requireAdminSession, route(async (req, res) => {
+app.patch('/api/admin/products/:id', requireAdminSession, parseProductMultipart, route(async (req, res) => {
   const parsedId = z.string().uuid().safeParse(req.params.id);
-  const parsedProduct = productSchema.safeParse(req.body);
-  if (!parsedId.success || !parsedProduct.success) {
-    errorResponse(res, 422, 'VALIDATION_FAILED', 'Check the highlighted product fields.', {
-      fieldErrors: parsedProduct.success ? {} : validationErrors(parsedProduct.error),
-    });
+  if (!parsedId.success) {
+    errorResponse(res, 422, 'VALIDATION_FAILED', 'Choose a valid product to update.');
     return;
   }
-  const product = parsedProduct.data;
+  const prepared = parseProductSubmission(req, res);
+  if (!prepared) return;
+  const { product, pendingImages } = prepared;
+  await persistPendingProductImages(pendingImages);
   try {
     const { rows } = await pool.query(
       `update public.products set
        slug=$1, name=$2, category=$3, description=$4, price_cents=$5,
-       stock_quantity=$6, image_url=$7, status=$8
-       where id=$9
+       stock_quantity=$6, image_url=$7, image_urls=$8, status=$9
+       where id=$10
        returning ${productColumns}`,
       [
         product.slug, product.name, product.category, product.description, product.priceCents,
-        product.stockQuantity, product.imageUrl, product.status, parsedId.data,
+        product.stockQuantity, product.imageUrls[0] ?? '', product.imageUrls, product.status, parsedId.data,
       ],
     );
     if (!rows[0]) {
+      await removePendingProductImages(pendingImages);
       errorResponse(res, 404, 'PRODUCT_NOT_FOUND', 'That product no longer exists.');
       return;
     }
     res.json({ product: rows[0] });
   } catch (error) {
+    await removePendingProductImages(pendingImages);
     if ((error as { code?: string }).code === '23505') {
       errorResponse(res, 409, 'PRODUCT_SLUG_TAKEN', 'That slug is already used by another product.', {
         fieldErrors: { slug: 'Already taken.' },
@@ -693,6 +879,7 @@ const eventSchema = z.object({
   startsAt: isoDate,
   endsAt: isoDate,
   heroImageUrl: z.string().trim().max(500).default(''),
+  imageUrls: z.array(z.string().trim().min(1).max(500)).max(8).optional(),
   accent: z.enum(['red', 'blue', 'yellow', 'green', 'purple']),
   status: z.enum(['draft', 'published']),
 });
@@ -750,6 +937,7 @@ app.post('/api/admin', requireAdminSession, route(async (req, res) => {
           startsAt: event.starts_at,
           endsAt: event.ends_at,
           heroImageUrl: event.hero_image_url,
+          imageUrls: event.image_urls ?? (event.hero_image_url ? [event.hero_image_url] : []),
           accent: event.accent,
           status: event.status,
           capacity: eventTiers.reduce((sum, tier) => sum + tier.capacity, 0),
@@ -782,24 +970,30 @@ app.post('/api/admin', requireAdminSession, route(async (req, res) => {
       });
       return;
     }
+    const imageUrls = [...new Set(
+      (event.imageUrls?.length ? event.imageUrls : [event.heroImageUrl])
+        .map((url) => url.trim())
+        .filter(Boolean),
+    )];
+    const heroImageUrl = imageUrls[0] ?? '';
     const values = [
       event.title, event.slug, event.tagline, event.description, event.venue, event.city,
       event.timezone, new Date(event.startsAt).toISOString(), new Date(event.endsAt).toISOString(),
-      event.heroImageUrl, event.accent, event.status,
+      heroImageUrl, imageUrls, event.accent, event.status,
     ];
     try {
       const result = event.id
         ? await pool.query(
           `update public.events set title=$1, slug=$2, tagline=$3, description=$4,
            venue=$5, city=$6, timezone=$7, starts_at=$8, ends_at=$9,
-           hero_image_url=$10, accent=$11, status=$12 where id=$13 returning id`,
+           hero_image_url=$10, image_urls=$11, accent=$12, status=$13 where id=$14 returning id`,
           [...values, event.id],
         )
         : await pool.query(
           `insert into public.events
            (title, slug, tagline, description, venue, city, timezone, starts_at,
-            ends_at, hero_image_url, accent, status)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
+            ends_at, hero_image_url, image_urls, accent, status)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`,
           values,
         );
       if (!result.rowCount) {

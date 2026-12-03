@@ -28,6 +28,7 @@ export interface ConventionEvent {
   startsAt: string;
   endsAt: string;
   heroImageUrl: string;
+  imageUrls: string[];
   accent: Accent;
   status: EventStatus;
   tiers: TicketTier[];
@@ -47,7 +48,7 @@ export interface Product {
   description: string;
   priceCents: number;
   stockQuantity: number;
-  imageUrl: string;
+  imageUrls: string[];
   status: ProductStatus;
 }
 
@@ -145,6 +146,7 @@ export interface AdminEventInput {
   startsAt: string;
   endsAt: string;
   heroImageUrl: string;
+  imageUrls: string[];
   accent: Accent;
   status: EventStatus;
 }

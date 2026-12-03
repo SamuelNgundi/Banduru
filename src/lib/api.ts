@@ -119,6 +119,7 @@ interface EventRow {
   starts_at: string;
   ends_at: string;
   hero_image_url: string;
+  image_urls: string[];
   accent: Accent;
   status: EventStatus;
   ticket_tiers: TierRow[] | null;
@@ -132,9 +133,17 @@ interface ProductRow {
   description: string;
   priceCents: number;
   stockQuantity: number;
-  imageUrl: string;
+  imageUrls: string[];
   status: ProductStatus;
 }
+
+export type AdminProductImageInput =
+  | { type: 'url'; url: string }
+  | { type: 'upload'; file: File };
+
+export type AdminProductSaveInput = Omit<AdminProductInput, 'imageUrls'> & {
+  images: AdminProductImageInput[];
+};
 
 function mapTier(row: TierRow): TicketTier {
   return {
@@ -163,6 +172,7 @@ function mapEvent(row: EventRow): ConventionEvent {
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     heroImageUrl: row.hero_image_url,
+    imageUrls: row.image_urls ?? (row.hero_image_url ? [row.hero_image_url] : []),
     accent: row.accent,
     status: row.status,
     tiers: (row.ticket_tiers ?? [])
@@ -181,7 +191,7 @@ function mapProduct(row: ProductRow): Product {
     description: row.description,
     priceCents: row.priceCents,
     stockQuantity: row.stockQuantity,
-    imageUrl: row.imageUrl,
+    imageUrls: row.imageUrls ?? [],
     status: row.status,
   };
 }
@@ -243,15 +253,16 @@ async function request<T>(
   url: string,
   fallbackMessage: string,
   fallbackCode: string,
-  body?: object,
+  body?: object | FormData,
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE',
 ): Promise<T> {
   let response: Response;
   try {
+    const isFormData = body instanceof FormData;
     response = await fetch(url, {
       method: method ?? (body ? 'POST' : 'GET'),
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      headers: body && !isFormData ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
       credentials: 'same-origin',
     });
   } catch {
@@ -318,13 +329,21 @@ export async function adminListProducts(): Promise<{ products: Product[] }> {
   return { products: result.products.map(mapProduct) };
 }
 
-export function adminSaveProduct(input: AdminProductInput) {
-  const { id, ...product } = input;
+export function adminSaveProduct(input: AdminProductSaveInput) {
+  const { id, images, ...product } = input;
+  const formData = new FormData();
+  const imageManifest = images.map((image) => {
+    if (image.type === 'url') return { type: image.type, url: image.url };
+    formData.append('images', image.file);
+    return { type: image.type };
+  });
+  formData.append('product', JSON.stringify(product));
+  formData.append('imageManifest', JSON.stringify(imageManifest));
   return request<{ product: ProductRow }>(
     id ? `/api/admin/products/${encodeURIComponent(id)}` : '/api/admin/products',
     'Could not save that product.',
     'PRODUCT_SAVE_FAILED',
-    product,
+    formData,
     id ? 'PATCH' : 'POST',
   ).then(({ product: row }) => ({ product: mapProduct(row) }));
 }

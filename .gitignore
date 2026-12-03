@@ -18,6 +18,7 @@ coverage/
 .env.*
 !.env.example
 supabase/.env.local
+/uploads/
 .vscode
 
 # Logs

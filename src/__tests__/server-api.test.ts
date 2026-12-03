@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { query, connect, sendEmail } = vi.hoisted(() => ({
@@ -82,6 +85,50 @@ describe('PostgreSQL REST API', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([event]);
     expect(query).toHaveBeenCalledWith(expect.stringContaining("where e.status = 'published'"));
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('e.image_urls'));
+  });
+
+  it('saves convention image URLs and keeps the first image as the cover', async () => {
+    const eventId = 'c41b9829-5618-4de5-8e17-d95d62a5a409';
+    const imageUrls = [
+      'https://cdn.example.com/convention-cover.jpg',
+      'https://cdn.example.com/convention-floor.jpg',
+    ];
+    query.mockImplementation(async (sql: string) => {
+      if (sql.includes('update public.events')) return { rows: [{ id: eventId }], rowCount: 1 };
+      if (sql.includes('from public.organizer_sessions s')) return { rows: [organizer] };
+      return { rows: [] };
+    });
+
+    const response = await fetch(`${baseUrl}/api/admin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({
+        action: 'save-event',
+        event: {
+          id: eventId,
+          title: 'Comic Weekend',
+          slug: 'comic-weekend',
+          tagline: 'A weekend of comics.',
+          description: 'Meet artists and creators.',
+          venue: 'Expo Centre',
+          city: 'Toronto',
+          timezone: 'America/Toronto',
+          startsAt: '2026-12-10T10:00:00.000Z',
+          endsAt: '2026-12-11T10:00:00.000Z',
+          heroImageUrl: imageUrls[0],
+          imageUrls,
+          accent: 'red',
+          status: 'published',
+        },
+      }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('hero_image_url=$10, image_urls=$11'),
+      expect.arrayContaining([imageUrls[0], imageUrls]),
+    );
   });
 
   it('returns only published products from the public catalogue', async () => {
@@ -93,7 +140,7 @@ describe('PostgreSQL REST API', () => {
       description: 'First issue.',
       priceCents: 1200,
       stockQuantity: 8,
-      imageUrl: '',
+      imageUrls: [],
       status: 'published',
     };
     query.mockResolvedValueOnce({ rows: [product] });
@@ -116,7 +163,7 @@ describe('PostgreSQL REST API', () => {
       description: 'First issue.',
       priceCents: 1200,
       stockQuantity: 8,
-      imageUrl: '',
+      imageUrls: [],
       status: 'published',
     };
     query.mockResolvedValueOnce({ rows: [product] });
@@ -157,7 +204,7 @@ describe('PostgreSQL REST API', () => {
       description: 'First issue.',
       priceCents: 1200,
       stockQuantity: 8,
-      imageUrl: '',
+      imageUrls: ['https://cdn.example.com/space-opera-cover.jpg', 'https://cdn.example.com/space-opera-back.jpg'],
       status: 'published',
     };
     query.mockResolvedValueOnce({ rows: [organizer] });
@@ -173,7 +220,7 @@ describe('PostgreSQL REST API', () => {
         description: product.description,
         priceCents: product.priceCents,
         stockQuantity: product.stockQuantity,
-        imageUrl: product.imageUrl,
+        imageUrls: product.imageUrls,
         status: product.status,
       }),
     });
@@ -183,8 +230,112 @@ describe('PostgreSQL REST API', () => {
     expect(query).toHaveBeenCalledWith(
       expect.stringContaining('insert into public.products'),
       [product.slug, product.name, product.category, product.description, product.priceCents,
-        product.stockQuantity, product.imageUrl, product.status],
+        product.stockQuantity, product.imageUrls[0], product.imageUrls, product.status],
     );
+  });
+
+  it('accepts a mixture of image links and verified uploaded image files', async () => {
+    const imageBytes = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/yL8AAAAASUVORK5CYII=',
+      'base64',
+    );
+    const formData = new FormData();
+    formData.append('product', JSON.stringify({
+      slug: 'space-opera-gallery',
+      name: 'Space Opera Gallery',
+      category: 'comics',
+      description: 'A gallery product.',
+      priceCents: 1200,
+      stockQuantity: 8,
+      status: 'published',
+    }));
+    formData.append('imageManifest', JSON.stringify([
+      { type: 'url', url: 'https://cdn.example.com/cover.jpg' },
+      { type: 'upload' },
+    ]));
+    formData.append('images', new Blob([imageBytes], { type: 'image/png' }), 'cover.png');
+
+    query.mockResolvedValueOnce({ rows: [organizer] });
+    query.mockImplementationOnce(async (_sql: string, values: unknown[]) => ({
+      rows: [{
+        id: 'product-1',
+        slug: 'space-opera-gallery',
+        name: 'Space Opera Gallery',
+        category: 'comics',
+        description: 'A gallery product.',
+        priceCents: 1200,
+        stockQuantity: 8,
+        imageUrls: values[7],
+        status: 'published',
+      }],
+    }));
+
+    let uploadedFilePath: string | null = null;
+    try {
+      const response = await fetch(`${baseUrl}/api/admin/products`, {
+        method: 'POST',
+        headers: { Cookie: adminCookie },
+        body: formData,
+      });
+      const payload = await response.json() as {
+        product?: { imageUrls?: string[] };
+      };
+      const uploadedUrl = payload.product?.imageUrls?.[1];
+      if (uploadedUrl) {
+        const filename = uploadedUrl.split('/').pop();
+        if (filename) {
+          uploadedFilePath = join(
+            fileURLToPath(new URL('../../uploads/products/', import.meta.url)),
+            filename,
+          );
+        }
+      }
+
+      expect(response.status).toBe(201);
+      expect(payload.product?.imageUrls).toHaveLength(2);
+      expect(payload.product?.imageUrls?.[0]).toBe('https://cdn.example.com/cover.jpg');
+      expect(payload.product?.imageUrls?.[1]).toMatch(/^\/uploads\/products\/[a-f0-9-]+\.png$/);
+      expect(query).toHaveBeenCalledWith(
+        expect.stringContaining('insert into public.products'),
+        [
+          'space-opera-gallery',
+          'Space Opera Gallery',
+          'comics',
+          'A gallery product.',
+          1200,
+          8,
+          'https://cdn.example.com/cover.jpg',
+          payload.product?.imageUrls,
+          'published',
+        ],
+      );
+    } finally {
+      if (uploadedFilePath) await unlink(uploadedFilePath);
+    }
+  });
+
+  it('rejects uploaded files whose contents do not match an allowed image type', async () => {
+    const formData = new FormData();
+    formData.append('product', JSON.stringify({
+      slug: 'fake-image',
+      name: 'Fake Image',
+      category: 'comics',
+      priceCents: 1200,
+      stockQuantity: 1,
+      status: 'draft',
+    }));
+    formData.append('imageManifest', JSON.stringify([{ type: 'upload' }]));
+    formData.append('images', new Blob(['not an image'], { type: 'image/png' }), 'fake.png');
+
+    const response = await fetch(`${baseUrl}/api/admin/products`, {
+      method: 'POST',
+      headers: { Cookie: adminCookie },
+      body: formData,
+    });
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ error: 'PRODUCT_IMAGE_TYPE_INVALID' });
+    expect(query).toHaveBeenCalledTimes(1);
   });
 
   it('lists draft products in the authenticated organizer catalogue', async () => {
@@ -196,7 +347,7 @@ describe('PostgreSQL REST API', () => {
       description: 'First issue.',
       priceCents: 1200,
       stockQuantity: 8,
-      imageUrl: '',
+      imageUrls: [],
       status: 'draft',
     }];
     query.mockResolvedValueOnce({ rows: [organizer] });
@@ -222,7 +373,7 @@ describe('PostgreSQL REST API', () => {
       description: 'Special edition.',
       priceCents: 1500,
       stockQuantity: 12,
-      imageUrl: '',
+      imageUrls: ['https://cdn.example.com/space-opera-cover.jpg'],
       status: 'published',
     };
     query.mockResolvedValueOnce({ rows: [organizer] });
@@ -238,7 +389,7 @@ describe('PostgreSQL REST API', () => {
         description: product.description,
         priceCents: product.priceCents,
         stockQuantity: product.stockQuantity,
-        imageUrl: product.imageUrl,
+        imageUrls: product.imageUrls,
         status: product.status,
       }),
     });
@@ -248,7 +399,7 @@ describe('PostgreSQL REST API', () => {
     expect(query).toHaveBeenCalledWith(
       expect.stringContaining('update public.products set'),
       [product.slug, product.name, product.category, product.description, product.priceCents,
-        product.stockQuantity, product.imageUrl, product.status, product.id],
+        product.stockQuantity, product.imageUrls[0], product.imageUrls, product.status, product.id],
     );
   });
 
@@ -262,7 +413,7 @@ describe('PostgreSQL REST API', () => {
         category: 'comics',
         priceCents: 1200,
         stockQuantity: 8,
-        imageUrl: 'javascript:alert(1)',
+        imageUrls: ['javascript:alert(1)'],
         status: 'draft',
       }),
     });
@@ -270,7 +421,7 @@ describe('PostgreSQL REST API', () => {
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({
       error: 'VALIDATION_FAILED',
-      fieldErrors: { imageUrl: expect.any(String) },
+      fieldErrors: { 'imageUrls.0': expect.any(String) },
     });
     expect(query).toHaveBeenCalledTimes(1);
   });

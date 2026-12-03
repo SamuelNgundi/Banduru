@@ -47,9 +47,11 @@ export function EventCard({ event, featured = false }: EventCardProps) {
         featured && 'md:col-span-2',
       )}
     >
-      <div
+      <Link
+        to={`/events/${event.slug}`}
+        aria-label={`View ${event.title} tickets and details`}
         className={cn(
-          'relative overflow-hidden border-b-[3px] border-ink',
+          'relative block overflow-hidden border-b-[3px] border-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40',
           featured ? 'aspect-[16/10] md:aspect-[16/7]' : 'aspect-[4/3]',
         )}
       >
@@ -84,7 +86,7 @@ export function EventCard({ event, featured = false }: EventCardProps) {
             {status.label}
           </StickerBadge>
         </div>
-      </div>
+      </Link>
 
       <div className="flex flex-1 flex-col p-4 md:p-5">
         <h3

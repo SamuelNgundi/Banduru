@@ -19,7 +19,7 @@ and printable ticket stubs, wrapped in a neo-brutalist comic-book print aestheti
 
 - **Events** (`/admin`) — list with capacity, sold and gross metrics; delete with confirmation.
 - **Orders** (`/admin/orders`) — latest 100 orders with customer, status, tickets, payment method, totals, and refund-request review.
-- **Products** (`/admin/products`) — create, edit, publish and manage stock for products. The catalogue starts empty; no demo products are seeded.
+- **Products** (`/admin/products`) — create, edit, publish and manage stock, multiple image links, and uploaded images for products. The catalogue starts empty; no demo products are seeded.
 - **Users** (`/admin/users`, admins only) — invite separate organizer accounts, grant/revoke admin privileges, and deactivate/reactivate accounts while preserving audit and order history.
 - **Event & tier editor** (`/admin/events/new`, `/admin/events/:id`) — listing fields, schedule, accent, publish status, and full tier CRUD.
 - **Sales overview** (`/admin/sales`) — allocated / sold / remaining / gross per tier, with sell-through bars.
@@ -28,7 +28,7 @@ and printable ticket stubs, wrapped in a neo-brutalist comic-book print aestheti
 ## Stack
 
 React 18 · TypeScript · Vite · Tailwind CSS · shadcn/ui · React Router · React Hook Form + Zod ·
-Express API · PostgreSQL (`pg`) · Vitest + Testing Library.
+Express API · PostgreSQL (`pg`) · Multer uploads · Vitest + Testing Library.
 
 ## Run locally
 
@@ -65,7 +65,7 @@ pnpm dev:api
 pnpm dev
 ```
 
-Vite proxies `/api` requests to the Express API on port 3001. To send account verification,
+Vite proxies `/api` and `/uploads` requests to the Express API on port 3001. To send account verification,
 password-reset, and ticket emails, configure SMTP in the server `.env` along with the public
 `SITE_URL`. For a free personal Gmail account, enable 2-Step Verification and create an App
 Password; use `smtp.gmail.com`, port `465`, secure TLS, your Gmail address as `SMTP_USER`, the
@@ -94,7 +94,10 @@ organizer sessions and retains account/order history. At least one active admin 
 For a production API process, provide the environment variables through the hosting platform,
 then run `pnpm build:api` and `pnpm start:api`. Startup applies pending migrations before serving
 requests. Confirm `DATABASE_URL` points to the intended PostgreSQL database and back up important
-data before deploying migrations. The frontend host should proxy `/api` to this server.
+data before deploying migrations. The frontend host should proxy both `/api` and `/uploads` to this
+server. Use a persistent writable volume for `uploads/`, or uploaded product images will be lost on redeploy.
+The organizer event editor accepts up to eight convention image URLs; the first is used as the cover,
+and the event gallery migration backfills existing hero images.
 
 Generate a session signing secret with Node.js, then set the output as `ADMIN_SESSION_SECRET` in
 `.env` (run it again for a different random value):
@@ -127,7 +130,7 @@ src/
   lib/              api client, inventory math, validation, formatting, constants
   hooks/            useAsync
 server/
-  app.ts            Express REST API for events, products, checkout, admin, and order receipts
+  app.ts            Express REST API for events, products, image uploads, checkout, admin, and order receipts
   account-routes.ts customer signup, login, verification, recovery, order history, and refund requests
   customer-auth.ts  password hashing, customer sessions, and authentication middleware
   email.ts          SMTP-backed account verification, password-reset, and ticket emails
@@ -151,7 +154,7 @@ database order function remains for the future verified payment flow, but the AP
 | --------------- | -------------------------------------------------------------------- |
 | `events`        | Convention listing, schedule, venue, timezone, accent, publish state |
 | `ticket_tiers`  | Price, capacity and `sold` counter per tier                          |
-| `products`      | Product catalogue, category, KES price, stock, image URL, publish state |
+| `products`      | Product catalogue, category, KES price, stock, ordered image URLs, publish state |
 | `orders`        | Buyer, KES totals, order number, and legacy payment records           |
 | `order_items`   | Quantity and unit price snapshot per tier                            |
 | `tickets`       | One row per seat with a globally unique alphanumeric code            |
@@ -189,6 +192,7 @@ in production so session cookies are Secure.
   using KSh 130 per USD are rounded to whole shillings.
 - **Limits** — 10 tickets per tier, 20 per order, KSh 300 booking fee per order.
 - **Product cart** — product quantities are capped at 10 per product; only ticket-containing carts receive the KSh 300 booking fee. Product stock is not decremented until a verified checkout flow is implemented.
+- **Product images** — organizers can mix HTTP(S) image links with up to 8 uploaded JPEG, PNG, WebP or GIF images (5 MB each). Uploaded images are stored under `uploads/products/`; the hosting server must preserve this directory across restarts and deployments, and it should be included in backups.
 - **Account requirement** — checkout and order receipts require a verified customer session;
   customer order history is scoped to the signed-in account. New checkout is disabled until a live
   payment provider is configured.
@@ -216,7 +220,7 @@ catalogue API validation, API route validation, and customer-session protection.
 - Customer accounts, email verification, password recovery, order history, and review-only refund requests are implemented.
 - Organizer access is verified by the API using the server-side session described below.
 - Checkout is unavailable until a live payment provider and verified payment callback are integrated.
-- Products support one stock count and image URL per item; product variants, shipping, and fulfillment are not implemented.
-- Uploaded-file storage is not wired into the current ticketing routes.
+- Products support one stock count and multiple image URLs or uploaded images per item; product variants, shipping, and fulfillment are not implemented.
+- Uploaded images use local server disk storage. For production, use a host with a persistent writable volume mounted at the project `uploads/` directory; ephemeral server filesystems will lose images on redeploy.
 - Times are stored as `timestamptz` and rendered in each event's timezone.
 - The cart is intentionally in-memory and is not persisted between browser sessions.

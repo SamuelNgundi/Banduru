@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { ComicButton } from '@/components/comic/ComicButton';
 import { EmptyPanel, ErrorPanel, LoadingPanel } from '@/components/comic/StatePanels';
 import { StickerBadge } from '@/components/comic/StickerBadge';
+import { MagneticProductImage } from '@/components/shop/MagneticProductImage';
 import { useCart } from '@/contexts/CartContext';
 import { useAsync } from '@/hooks/use-async';
 import { formatMoney } from '@/lib/format';
@@ -38,12 +39,12 @@ function ProductCard({ product, onAdd }: { product: Product; onAdd: () => void }
         className="group relative block aspect-[4/3] overflow-hidden border-b-[3px] border-ink bg-secondary"
         aria-label={`View ${product.name}`}
       >
-        {product.imageUrl ? (
-          <img
-            src={product.imageUrl}
+        {product.imageUrls[0] ? (
+          <MagneticProductImage
+            src={product.imageUrls[0]}
             alt=""
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="absolute inset-0"
+            imageClassName="group-hover:scale-105"
           />
         ) : (
           <div className="flex h-full items-center justify-center bg-panel-yellow p-6 text-center">

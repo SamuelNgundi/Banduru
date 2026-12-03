@@ -16,7 +16,7 @@ export const eventFormSchema = z
     timezone: z.string().trim().min(3).max(60),
     startsAt: z.string().min(1, 'Pick a start date and time.'),
     endsAt: z.string().min(1, 'Pick an end date and time.'),
-    heroImageUrl: z.string().trim().max(500),
+    imageUrls: z.array(z.object({ url: z.string().trim().max(500) })).max(8),
     accent: z.enum(['red', 'blue', 'yellow', 'green', 'purple']),
     status: z.enum(['draft', 'published']),
   })

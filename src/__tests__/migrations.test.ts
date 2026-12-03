@@ -41,6 +41,8 @@ describe('database migration runner', () => {
     expect(log).toHaveBeenCalledWith('Applied 20261126120000_add_countdown_setting.sql');
     expect(log).toHaveBeenCalledWith('Applied 20261202140000_remove_demo_catalogue.sql');
     expect(log).toHaveBeenCalledWith('Applied 20261202150000_add_products.sql');
+    expect(log).toHaveBeenCalledWith('Applied 20261203120000_add_product_image_gallery.sql');
+    expect(log).toHaveBeenCalledWith('Applied 20261204010000_add_event_image_gallery.sql');
     expect(release).toHaveBeenCalledOnce();
   });
 

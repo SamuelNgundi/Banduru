@@ -19,7 +19,7 @@ describe('eventFormSchema', () => {
     timezone: 'America/Toronto',
     startsAt: '2026-12-11T10:00',
     endsAt: '2026-12-13T20:00',
-    heroImageUrl: '',
+    imageUrls: [],
     accent: 'red',
     status: 'published',
   };

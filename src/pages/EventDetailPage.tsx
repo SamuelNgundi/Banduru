@@ -28,6 +28,7 @@ export default function EventDetailPage() {
   const { status, data: event, error, reload } = useAsync(() => fetchEventBySlug(slug), [slug]);
   const { lines, count, ticketCount, subtotalCents, feeCents, totalCents, addLine } = useCart();
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [selectedImage, setSelectedImage] = useState<{ eventId: string; index: number } | null>(null);
 
   const inCartByTier = useMemo(() => {
     const map = new Map<string, number>();
@@ -102,6 +103,13 @@ export default function EventDetailPage() {
   }
 
   const allSoldOut = event.tiers.length > 0 && event.tiers.every((tier) => remaining(tier) === 0);
+  const eventImageUrls = event.imageUrls?.length
+    ? event.imageUrls
+    : event.heroImageUrl
+      ? [event.heroImageUrl]
+      : [];
+  const selectedImageIndex = selectedImage?.eventId === event.id ? selectedImage.index : 0;
+  const selectedImageUrl = eventImageUrls[selectedImageIndex] ?? event.heroImageUrl;
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pb-28 pt-6 md:px-6 md:py-10 md:pb-10">
@@ -117,9 +125,9 @@ export default function EventDetailPage() {
         <div className="min-w-0">
           <div className="group overflow-hidden bg-card ink-panel">
             <div className="relative aspect-[16/10] md:aspect-[16/7]">
-              {event.heroImageUrl ? (
+              {selectedImageUrl ? (
                 <img
-                  src={event.heroImageUrl}
+                  src={selectedImageUrl}
                   alt={`${event.title} convention floor`}
                   className="h-full w-full object-cover"
                 />
@@ -148,6 +156,24 @@ export default function EventDetailPage() {
               </p>
             </div>
           </div>
+          {eventImageUrls.length > 1 ? (
+            <div className="mt-3 flex flex-wrap gap-3" role="group" aria-label="Convention images">
+              {eventImageUrls.map((imageUrl, index) => (
+                <button
+                  key={`${imageUrl}-${index}`}
+                  type="button"
+                  aria-label={`Show convention image ${index + 1}`}
+                  aria-pressed={index === selectedImageIndex}
+                  onClick={() => setSelectedImage({ eventId: event.id, index })}
+                  className={`h-16 w-20 overflow-hidden border-[3px] border-ink ${
+                    index === selectedImageIndex ? 'ring-4 ring-ring/50' : 'opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  <img src={imageUrl} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           <dl className="mt-6 grid gap-3 md:grid-cols-3">
             <div className="glass-panel-sm p-3">

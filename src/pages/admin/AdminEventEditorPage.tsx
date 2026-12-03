@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
+import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -86,7 +86,7 @@ function eventDefaults(event?: AdminEvent): EventFormValues {
       timezone: 'America/New_York',
       startsAt: '',
       endsAt: '',
-      heroImageUrl: '',
+      imageUrls: [],
       accent: 'red',
       status: 'draft',
     };
@@ -101,7 +101,11 @@ function eventDefaults(event?: AdminEvent): EventFormValues {
     timezone: event.timezone,
     startsAt: toDateTimeLocal(event.startsAt, event.timezone),
     endsAt: toDateTimeLocal(event.endsAt, event.timezone),
-    heroImageUrl: event.heroImageUrl ?? '',
+    imageUrls: event.imageUrls?.length
+      ? event.imageUrls.map((url) => ({ url }))
+      : event.heroImageUrl
+        ? [{ url: event.heroImageUrl }]
+        : [],
     accent: event.accent,
     status: event.status,
   };
@@ -283,10 +287,12 @@ function EventEditor({ event, onSaved }: { event?: AdminEvent; onSaved: () => vo
     resolver: zodResolver(eventFormSchema),
     defaultValues: eventDefaults(event),
   });
+  const imageFields = useFieldArray({ control: form.control, name: 'imageUrls' });
 
   async function onSubmit(values: EventFormValues) {
     setSaving(true);
     try {
+      const imageUrls = [...new Set(values.imageUrls.map(({ url }) => url.trim()).filter(Boolean))];
       const payload: AdminEventInput = {
         id: event?.id,
         title: values.title,
@@ -298,7 +304,8 @@ function EventEditor({ event, onSaved }: { event?: AdminEvent; onSaved: () => vo
         timezone: values.timezone,
         startsAt: new Date(values.startsAt).toISOString(),
         endsAt: new Date(values.endsAt).toISOString(),
-        heroImageUrl: values.heroImageUrl,
+        heroImageUrl: imageUrls[0] ?? '',
+        imageUrls,
         accent: values.accent,
         status: values.status,
       };
@@ -440,26 +447,54 @@ function EventEditor({ event, onSaved }: { event?: AdminEvent; onSaved: () => vo
                   </FormItem>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="heroImageUrl"
-                render={({ field }) => (
-                  <FormItem className="md:col-span-2">
-                    <FormLabel>Hero image URL</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="https://images.example.com/poster.jpg"
-                        className={comicInputClass}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription className="text-xs">
-                      Optional. Leave blank to show a typographic placeholder.
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="space-y-3 md:col-span-2">
+                <div>
+                  <h3 className="font-display text-sm uppercase">Convention images</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    The first image is the cover. Add up to seven more images for the convention gallery.
+                  </p>
+                </div>
+                {imageFields.fields.map((image, index) => (
+                  <div key={image.id} className="flex items-start gap-2">
+                    <FormField
+                      control={form.control}
+                      name={`imageUrls.${index}.url`}
+                      render={({ field }) => (
+                        <FormItem className="min-w-0 flex-1">
+                          <FormLabel>{index === 0 ? 'Cover image URL' : `Gallery image ${index + 1} URL`}</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="url"
+                              placeholder="https://images.example.com/convention.jpg"
+                              className={comicInputClass}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remove convention image ${index + 1}`}
+                      onClick={() => imageFields.remove(index)}
+                      className="mt-8 inline-flex h-10 w-10 shrink-0 items-center justify-center border-2 border-ink bg-card hover:bg-secondary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden />
+                    </button>
+                  </div>
+                ))}
+                <ComicButton
+                  type="button"
+                  size="sm"
+                  tone="paper"
+                  disabled={imageFields.fields.length >= 8}
+                  onClick={() => imageFields.append({ url: '' })}
+                >
+                  <Plus className="h-4 w-4" aria-hidden />
+                  Add convention image
+                </ComicButton>
+              </div>
             </div>
           </section>
 
