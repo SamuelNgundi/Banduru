@@ -1,0 +1,787 @@
+/* stylelint-disable */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Banduru design system — newsprint comic-book editorial.
+   All colors are HSL triplets so Tailwind can compose opacity. */
+
+@layer base {
+  :root {
+    --radius: 0.125rem;
+
+    /* Paper + ink */
+    --background: 50 100% 97.6%; /* #FFFDF3 newsprint */
+    --foreground: 0 0% 4.3%; /* #0B0B0B ink */
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 4.3%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 4.3%;
+
+    /* Comic red */
+    --primary: 0 68% 50%; /* #D62828 */
+    --primary-foreground: 0 0% 100%;
+
+    /* Aged paper surfaces */
+    --secondary: 22 58% 92%;
+    --secondary-foreground: 0 0% 4.3%;
+    --muted: 21 47% 88%;
+    --muted-foreground: 0 0% 28%;
+
+    /* Warning yellow */
+    --accent: 50 100% 50%; /* #FFD400 */
+    --accent-foreground: 0 0% 4.3%;
+
+    --destructive: 0 72% 42%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 0 0% 4.3%;
+    --input: 0 0% 4.3%;
+    --ring: 228 100% 50%;
+
+    /* Print extension tokens */
+    --ink: 0 0% 4.3%;
+    --paper: 50 100% 97.6%;
+    --panel-blue: 228 100% 50%;
+    --panel-green: 145 63% 30%;
+    --panel-purple: 275 70% 42%;
+    --panel-pink: 330 85% 55%;
+    --panel-orange: 24 94% 53%;
+    --panel-teal: 174 72% 36%;
+    --panel-lime: 84 72% 45%;
+    --success: 145 63% 30%;
+    --warning: 50 100% 50%;
+    --info: 228 100% 50%;
+
+    --chart-1: 0 68% 50%;
+    --chart-2: 228 100% 50%;
+    --chart-3: 50 100% 50%;
+    --chart-4: 145 63% 30%;
+    --chart-5: 275 70% 42%;
+
+    --sidebar-background: 50 100% 97.6%;
+    --sidebar-foreground: 0 0% 4.3%;
+    --sidebar-primary: 0 68% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 21 47% 88%;
+    --sidebar-accent-foreground: 0 0% 4.3%;
+    --sidebar-border: 0 0% 4.3%;
+    --sidebar-ring: 228 100% 50%;
+  }
+
+  /* Midnight ink variant — kept for completeness; the app ships in paper mode. */
+  .dark {
+    --background: 0 0% 7%;
+    --foreground: 50 100% 97.6%;
+    --card: 0 0% 11%;
+    --card-foreground: 50 100% 97.6%;
+    --popover: 0 0% 11%;
+    --popover-foreground: 50 100% 97.6%;
+    --primary: 0 68% 52%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 16%;
+    --secondary-foreground: 50 100% 97.6%;
+    --muted: 0 0% 15%;
+    --muted-foreground: 45 12% 74%;
+    --accent: 50 100% 50%;
+    --accent-foreground: 0 0% 4.3%;
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 50 100% 97.6%;
+    --input: 50 100% 97.6%;
+    --ring: 50 100% 50%;
+    --ink: 50 100% 97.6%;
+    --paper: 0 0% 7%;
+    --panel-blue: 228 100% 62%;
+    --panel-green: 145 55% 45%;
+    --panel-purple: 275 70% 60%;
+    --panel-pink: 330 85% 65%;
+    --panel-orange: 24 94% 62%;
+    --panel-teal: 174 62% 48%;
+    --panel-lime: 84 65% 55%;
+    --success: 145 55% 45%;
+    --warning: 50 100% 50%;
+    --info: 228 100% 62%;
+    --sidebar-background: 0 0% 9%;
+    --sidebar-foreground: 50 100% 97.6%;
+    --sidebar-primary: 0 68% 52%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 0 0% 16%;
+    --sidebar-accent-foreground: 50 100% 97.6%;
+    --sidebar-border: 50 100% 97.6%;
+    --sidebar-ring: 50 100% 50%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+    font-feature-settings: 'ss01' on;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: 'Archivo Black', Impact, ui-sans-serif, sans-serif;
+    letter-spacing: -0.01em;
+    line-height: 1.05;
+  }
+
+  ::selection {
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+  }
+
+  /* Remove the 300ms double-tap delay on touch devices. */
+  button,
+  a,
+  [role='button'],
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--ink) / 0.5) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--ink) / 0.45);
+    border: 2px solid hsl(var(--background));
+  }
+}
+
+@layer components {
+  /* ---- Printed panel surfaces ---------------------------------------- */
+  .ink-panel {
+    border: 3px solid hsl(var(--ink));
+    box-shadow: 6px 6px 0 0 hsl(var(--ink));
+    background-color: hsl(var(--card));
+  }
+
+  .ink-panel-sm {
+    border: 2px solid hsl(var(--ink));
+    box-shadow: 3px 3px 0 0 hsl(var(--ink));
+    background-color: hsl(var(--card));
+  }
+
+  .ink-panel-flat {
+    border: 3px solid hsl(var(--ink));
+    background-color: hsl(var(--card));
+  }
+
+  .ink-panel-red {
+    border: 3px solid hsl(var(--ink));
+    box-shadow: 6px 6px 0 0 hsl(var(--primary));
+    background-color: hsl(var(--card));
+  }
+
+  .ink-panel-yellow {
+    border: 3px solid hsl(var(--ink));
+    box-shadow: 6px 6px 0 0 hsl(var(--accent));
+    background-color: hsl(var(--card));
+  }
+
+  /* ---- Vellum glass --------------------------------------------------- */
+  /* Frosted paper sheets: translucent fill + blur, but the thick ink border
+     and hard offset shadow stay, so the comic print language survives. */
+  .glass-panel {
+    position: relative;
+    border: 3px solid hsl(var(--ink));
+    background-color: hsl(var(--card) / 0.72);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    backdrop-filter: blur(16px) saturate(1.2);
+    box-shadow:
+      6px 6px 0 0 hsl(var(--ink)),
+      inset 0 1px 0 0 hsl(0 0% 100% / 0.55);
+  }
+
+  .glass-panel-sm {
+    position: relative;
+    border: 2px solid hsl(var(--ink));
+    background-color: hsl(var(--card) / 0.7);
+    -webkit-backdrop-filter: blur(12px) saturate(1.15);
+    backdrop-filter: blur(12px) saturate(1.15);
+    box-shadow:
+      3px 3px 0 0 hsl(var(--ink)),
+      inset 0 1px 0 0 hsl(0 0% 100% / 0.5);
+  }
+
+  .glass-panel-flat {
+    position: relative;
+    border: 3px solid hsl(var(--ink));
+    background-color: hsl(var(--card) / 0.68);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+    backdrop-filter: blur(14px) saturate(1.15);
+  }
+
+  .glass-ink {
+    position: relative;
+    border: 3px solid hsl(var(--ink));
+    background-color: hsl(var(--ink) / 0.86);
+    color: hsl(var(--paper));
+    -webkit-backdrop-filter: blur(16px) saturate(1.1);
+    backdrop-filter: blur(16px) saturate(1.1);
+    box-shadow:
+      6px 6px 0 0 hsl(var(--primary)),
+      inset 0 1px 0 0 hsl(0 0% 100% / 0.18);
+  }
+
+  .glass-accent {
+    position: relative;
+    border: 3px solid hsl(var(--ink));
+    background-color: hsl(var(--accent) / 0.82);
+    color: hsl(var(--accent-foreground));
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow:
+      4px 4px 0 0 hsl(var(--ink)),
+      inset 0 1px 0 0 hsl(0 0% 100% / 0.45);
+  }
+
+  /* Diagonal light sweep across card art. */
+  .card-sheen {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      105deg,
+      transparent 40%,
+      hsl(0 0% 100% / 0.34) 50%,
+      transparent 60%
+    );
+    transform: translateX(-130%);
+    transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .group:hover .card-sheen {
+    transform: translateX(130%);
+  }
+
+  /* ---- Scroll reveal --------------------------------------------------- */
+  .reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+      opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ---- Hover lift ------------------------------------------------------ */
+  .lift {
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .lift:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 8px 8px 0 0 hsl(var(--ink));
+  }
+
+  /* ---- Animated ink underline ----------------------------------------- */
+  .link-ink {
+    background-image: linear-gradient(hsl(var(--primary)), hsl(var(--primary)));
+    background-repeat: no-repeat;
+    background-position: 0 100%;
+    background-size: 0% 2px;
+    transition: background-size 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .link-ink:hover {
+    background-size: 100% 2px;
+  }
+
+  /* ---- Page atmosphere ------------------------------------------------ */
+  /* Fixed wash of ink and halftone behind the page. Gives the glass panels
+     something to blur, and keeps the paper from reading as flat white. */
+  .page-atmosphere {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background:
+      radial-gradient(58rem 40rem at 8% -12%, hsl(var(--primary) / 0.1), transparent 62%),
+      radial-gradient(52rem 38rem at 96% 4%, hsl(var(--panel-blue) / 0.1), transparent 64%),
+      radial-gradient(48rem 34rem at 50% 112%, hsl(var(--accent) / 0.18), transparent 62%);
+  }
+  .page-atmosphere::before {
+    content: '';
+    position: absolute;
+    inset: -20%;
+    background-image: radial-gradient(hsl(var(--ink) / 0.1) 1px, transparent 1.4px);
+    background-size: 12px 12px;
+    animation: banduru-drift 48s linear infinite;
+  }
+  .page-atmosphere::after {
+    content: '';
+    position: absolute;
+    right: -14rem;
+    top: 18%;
+    width: 34rem;
+    height: 34rem;
+    border: 3px solid hsl(var(--ink) / 0.06);
+    border-radius: 9999px;
+    box-shadow:
+      0 0 0 3rem hsl(var(--primary) / 0.03),
+      0 0 0 7rem hsl(var(--ink) / 0.02);
+  }
+
+  /* ---- Print textures ------------------------------------------------ */
+  .halftone {
+    background-image: radial-gradient(hsl(var(--ink) / 0.22) 1px, transparent 1.4px);
+    background-size: 8px 8px;
+  }
+
+  .halftone-soft {
+    background-image: radial-gradient(hsl(var(--ink) / 0.12) 1px, transparent 1.4px);
+    background-size: 10px 10px;
+  }
+
+  .halftone-red {
+    background-image: radial-gradient(hsl(var(--primary) / 0.55) 1.4px, transparent 1.8px);
+    background-size: 9px 9px;
+  }
+
+  .speed-lines {
+    background-image: repeating-conic-gradient(
+      from 0deg at 50% 50%,
+      hsl(var(--ink) / 0.14) 0deg 1deg,
+      transparent 1deg 7deg
+    );
+  }
+
+  /* ---- Hero splash ---------------------------------------------------- */
+  /* Layered comic splash: warm paper wash, a screentone that fades across the
+     panel, an action burst behind the headline and a halftone sun behind the
+     ticket. All layers are decorative and sit under the content. */
+  .hero-splash {
+    background:
+      radial-gradient(120% 90% at 10% -14%, hsl(var(--primary) / 0.18), transparent 58%),
+      radial-gradient(90% 80% at 94% 4%, hsl(var(--panel-blue) / 0.2), transparent 60%),
+      radial-gradient(85% 70% at 52% 116%, hsl(var(--accent) / 0.3), transparent 64%),
+      linear-gradient(180deg, hsl(var(--paper)) 0%, hsl(var(--background)) 100%);
+  }
+
+  .hero-screentone {
+    background-image: radial-gradient(hsl(var(--ink) / 0.3) 1.2px, transparent 1.6px);
+    background-size: 9px 9px;
+    -webkit-mask-image: linear-gradient(112deg, #000 0%, rgb(0 0 0 / 0.35) 30%, transparent 54%);
+    mask-image: linear-gradient(112deg, #000 0%, rgb(0 0 0 / 0.35) 30%, transparent 54%);
+  }
+
+  .hero-burst {
+    background-image: repeating-conic-gradient(
+      from 0deg at 50% 50%,
+      hsl(var(--ink) / 0.12) 0deg 1.5deg,
+      transparent 1.5deg 10deg
+    );
+    -webkit-mask-image: radial-gradient(
+      closest-side,
+      #000 8%,
+      rgb(0 0 0 / 0.6) 44%,
+      transparent 76%
+    );
+    mask-image: radial-gradient(closest-side, #000 8%, rgb(0 0 0 / 0.6) 44%, transparent 76%);
+    animation: hero-burst-turn 140s linear infinite;
+  }
+
+  .hero-sun {
+    background-image: radial-gradient(hsl(var(--primary) / 0.5) 1.4px, transparent 1.8px);
+    background-size: 10px 10px;
+    -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 74%);
+    mask-image: radial-gradient(closest-side, #000 62%, transparent 74%);
+  }
+
+  .hero-rays {
+    background-image: repeating-conic-gradient(
+      from 0deg at 50% 50%,
+      hsl(var(--ink) / 0.1) 0deg 1deg,
+      transparent 1deg 9deg
+    );
+    -webkit-mask-image: radial-gradient(closest-side, transparent 34%, #000 52%, transparent 88%);
+    mask-image: radial-gradient(closest-side, transparent 34%, #000 52%, transparent 88%);
+  }
+
+  @keyframes hero-burst-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* ---- Pop-art burst badge -------------------------------------------- */
+  /* The base tilt lives in a custom property so the click bounce can rotate
+     around it instead of snapping back to zero. */
+  .comic-burst {
+    transform: rotate(var(--burst-rot, 0deg));
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .comic-burst-pop {
+    animation: comic-burst-bounce 640ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes comic-burst-bounce {
+    0% {
+      transform: rotate(var(--burst-rot, 0deg)) scale(1);
+    }
+    30% {
+      transform: rotate(calc(var(--burst-rot, 0deg) + 14deg)) scale(1.14);
+    }
+    55% {
+      transform: rotate(calc(var(--burst-rot, 0deg) - 8deg)) scale(1.05);
+    }
+    78% {
+      transform: rotate(calc(var(--burst-rot, 0deg) + 4deg)) scale(1.02);
+    }
+    100% {
+      transform: rotate(var(--burst-rot, 0deg)) scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .comic-burst-pop {
+      animation: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-burst {
+      animation: none;
+    }
+  }
+
+  @media print {
+    .hero-splash {
+      background: #fff !important;
+    }
+    .hero-screentone,
+    .hero-burst,
+    .hero-sun,
+    .hero-rays {
+      display: none !important;
+    }
+  }
+
+  .paper-grain {
+    position: relative;
+    isolation: isolate;
+  }
+  .paper-grain::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.07;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ---- Ticket perforation -------------------------------------------- */
+  .perforation {
+    border-left: 2px dashed hsl(var(--ink) / 0.55);
+  }
+
+  .notch {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background: hsl(var(--background));
+    border: 2px solid hsl(var(--ink));
+  }
+
+  /* ---- Sticker badge -------------------------------------------------- */
+  .sticker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border: 2px solid hsl(var(--ink));
+    box-shadow: 3px 3px 0 0 hsl(var(--ink));
+    padding: 0.2rem 0.6rem;
+    font-family: 'Bangers', 'Archivo Black', cursive;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transform: rotate(-2deg);
+  }
+
+  /* ---- Rubber-stamp button press -------------------------------------- */
+  .stamp {
+    transition:
+      transform 90ms steps(2, end),
+      box-shadow 90ms steps(2, end),
+      background-color 120ms linear;
+  }
+  .stamp:hover {
+    transform: translate(-1px, -1px);
+  }
+  .stamp:active {
+    transform: translate(4px, 4px);
+    box-shadow: 0 0 0 0 hsl(var(--ink)) !important;
+  }
+
+  /* ---- Ticker --------------------------------------------------------- */
+  .marquee-track {
+    display: flex;
+    width: max-content;
+    animation: banduru-marquee 30s linear infinite;
+  }
+  .marquee-track:hover {
+    animation-play-state: paused;
+  }
+
+  /* ---- Focus halo ----------------------------------------------------- */
+  .focus-halo:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 3px hsl(var(--background)),
+      0 0 0 6px hsl(var(--ring));
+  }
+
+  /* ---- Torn paper edge ------------------------------------------------ */
+  .torn-bottom {
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - 10px),
+      96% 100%,
+      92% calc(100% - 8px),
+      88% 100%,
+      84% calc(100% - 9px),
+      80% 100%,
+      76% calc(100% - 7px),
+      72% 100%,
+      68% calc(100% - 10px),
+      64% 100%,
+      60% calc(100% - 8px),
+      56% 100%,
+      52% calc(100% - 9px),
+      48% 100%,
+      44% calc(100% - 7px),
+      40% 100%,
+      36% calc(100% - 10px),
+      32% 100%,
+      28% calc(100% - 8px),
+      24% 100%,
+      20% calc(100% - 9px),
+      16% 100%,
+      12% calc(100% - 7px),
+      8% 100%,
+      4% calc(100% - 10px),
+      0 100%
+    );
+  }
+}
+
+@keyframes banduru-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes banduru-pop {
+  0% {
+    transform: scale(0.9) rotate(-2deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.03) rotate(1deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes banduru-rise {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-pop {
+  animation: banduru-pop 220ms steps(4, end) both;
+}
+
+.animate-rise {
+  animation: banduru-rise 180ms steps(3, end) both;
+}
+
+@keyframes banduru-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-48px, -48px, 0);
+  }
+}
+
+@keyframes banduru-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes banduru-enter {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes banduru-page {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.enter {
+  animation: banduru-enter 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.float-slow {
+  animation: banduru-float 7s ease-in-out infinite;
+}
+
+.float-slower {
+  animation: banduru-float 9s ease-in-out infinite;
+  animation-delay: -2s;
+}
+
+.page-enter {
+  animation: banduru-page 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Respect the user's motion preference everywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .marquee-track {
+    animation: none !important;
+    transform: none !important;
+  }
+  .stamp:hover,
+  .stamp:active {
+    transform: none !important;
+  }
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .enter,
+  .float-slow,
+  .float-slower,
+  .page-enter {
+    animation: none !important;
+  }
+  .card-sheen {
+    display: none !important;
+  }
+  .page-atmosphere::before {
+    animation: none !important;
+  }
+  .lift:hover {
+    transform: none !important;
+  }
+}
+
+@media print {
+  .print-hide {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .ink-panel,
+  .ink-panel-sm,
+  .ink-panel-red,
+  .ink-panel-yellow {
+    box-shadow: none !important;
+  }
+  .glass-panel,
+  .glass-panel-sm,
+  .glass-panel-flat,
+  .glass-ink,
+  .glass-accent {
+    background: #fff !important;
+    color: #000 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+  .glass-ink * {
+    color: #000 !important;
+  }
+  .page-atmosphere,
+  .card-sheen {
+    display: none !important;
+  }
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .ticket-print {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .ticket-card {
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+  .ticket-card .notch {
+    display: none !important;
+  }
+  .ticket-card .glass-panel {
+    border-color: #000 !important;
+  }
+  @page {
+    margin: 12mm;
+  }
+}
